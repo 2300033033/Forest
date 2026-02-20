@@ -1,0 +1,88 @@
+import json
+import os
+import datetime
+
+# 🔒 Get project root safely (prevents path errors)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# 📁 Database folder path
+DB_FOLDER = os.path.join(BASE_DIR, "database")
+DB_FILE = os.path.join(DB_FOLDER, "alerts.json")
+
+
+def initialize_database():
+    """
+    Create database folder and file if not exists
+    """
+    os.makedirs(DB_FOLDER, exist_ok=True)
+
+    if not os.path.exists(DB_FILE):
+        with open(DB_FILE, "w") as f:
+            json.dump([], f)
+
+
+def save_alert(risk, location, image_name):
+    """
+    Save alert to backend (acts like real database)
+    Visible to Admin, User, Forest Officer dashboards
+    """
+    initialize_database()
+
+    alert = {
+        "id": str(datetime.datetime.now().timestamp()),
+        "risk": risk,
+        "location": location,
+        "image": image_name,
+        "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "status": "ACTIVE",
+        "sent_to": ["ADMIN", "FOREST_OFFICER", "USER"]
+    }
+
+    try:
+        # Load existing alerts
+        with open(DB_FILE, "r") as f:
+            data = json.load(f)
+    except:
+        data = []
+
+    # Add new alert
+    data.append(alert)
+
+    # Save back to file (permanent storage)
+    with open(DB_FILE, "w") as f:
+        json.dump(data, f, indent=4)
+
+
+def get_all_alerts():
+    """
+    Fetch all alerts (for Admin & Officer dashboard)
+    """
+    initialize_database()
+
+    try:
+        with open(DB_FILE, "r") as f:
+            return json.load(f)
+    except:
+        return []
+
+
+def get_active_alerts():
+    """
+    Get only ACTIVE alerts (for live monitoring)
+    """
+    alerts = get_all_alerts()
+    return [a for a in alerts if a["status"] == "ACTIVE"]
+
+
+def resolve_alert(alert_id):
+    """
+    Mark alert as resolved (Admin feature)
+    """
+    alerts = get_all_alerts()
+
+    for alert in alerts:
+        if alert["id"] == alert_id:
+            alert["status"] = "RESOLVED"
+
+    with open(DB_FILE, "w") as f:
+        json.dump(alerts, f, indent=4)
